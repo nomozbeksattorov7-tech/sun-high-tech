@@ -656,7 +656,7 @@ function load() {
   fetch(API + '?' + q, {credentials: 'omit'}).then((x) => x.text()).then((r) => {
     busy = false; if (my !== seq) return;
     const err = JSON.parse(r).error;
-    if (err) fail(err); else render(r);
+    if (err) { fail(err); if (/tayyorlanmoqda/.test(err)) setTimeout(load, 10000); } else render(r);
   }).catch((e) => { busy = false; if (my === seq) fail(e); });
 }
 
