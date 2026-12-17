@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="uz"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Quyosh paneli sotuvi — jonli monitor</title>
+<style>
+:root{--bg:#0d1216;--panel:#161e24;--fg:#eef3f1;--muted:#93a3b0;--line:#26323b;--call:#43b981;--lead:#5aa3e6;--warn:#e6a23c;--bad:#e2685e;--track:#222c34}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+body{display:flex;flex-direction:column;padding:2.2vh 2.4vw;gap:2vh}
+header{display:flex;justify-content:space-between;align-items:baseline;gap:2vw}
+h1{margin:0;font-size:3.2vh;font-weight:700;letter-spacing:-.01em}
+.sub{color:var(--muted);font-size:1.9vh}
+.sub.err{color:var(--bad)}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:1.4vw}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:1.4vh;padding:1.8vh 1.4vw}
+.kpi .l{color:var(--muted);font-size:1.6vh;text-transform:uppercase;letter-spacing:.05em}
+.kpi .v{font-size:5.4vh;font-weight:700;font-variant-numeric:tabular-nums;margin-top:.4vh}
+.kpi .n{color:var(--muted);font-size:1.7vh}
+.grid{flex:1;min-height:0;display:grid;grid-template-columns:1.55fr 1fr;gap:1.4vw}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:1.4vh;padding:2vh 1.6vw;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+h2{margin:0 0 .4vh;font-size:2.6vh}
+.note{margin:0 0 1.6vh;color:var(--muted);font-size:1.6vh}
+.mgr{padding:1.5vh 0;border-top:1px solid var(--line)}
+.mgr:first-of-type{border-top:0}
+.top{display:flex;justify-content:space-between;align-items:baseline;gap:1vw}
+.nm{font-size:3vh;font-weight:650}
+.tm{font-size:4.4vh;font-weight:750;font-variant-numeric:tabular-nums;color:var(--call)}
+.bar{height:1.5vh;background:var(--track);border-radius:99px;overflow:hidden;margin:.8vh 0}
+.fill{height:100%;background:var(--call);border-radius:99px;min-width:.4vh;transition:width .6s ease}
+.facts{display:flex;flex-wrap:wrap;gap:.6vh 1.6vw;font-size:2vh;color:var(--muted);font-variant-numeric:tabular-nums}
+.facts b{color:var(--fg);font-weight:650}
+.facts .lead b{color:var(--lead)}
+.facts .warn b{color:var(--warn)}
+.st{display:grid;grid-template-columns:1fr auto;gap:1.1vh 1vw;align-items:center;font-size:2.1vh}
+.st .sb{grid-column:1/-1;height:1vh;background:var(--track);border-radius:99px;overflow:hidden;margin-top:-.6vh}
+.st .sb i{display:block;height:100%;background:var(--lead);border-radius:99px}
+.st .c{font-weight:700;font-variant-numeric:tabular-nums}
+.empty{color:var(--muted);font-size:2vh;padding:1vh 0}
+@media (max-width:900px){.kpis{grid-template-columns:repeat(2,1fr)}.grid{grid-template-columns:1fr}body{height:auto}}
+</style>
+</head><body>
+<header>
+  <h1>☀️ Quyosh paneli sotuvi — bugun</h1>
+  <div class="sub" id="sub">Yuklanmoqda…</div>
+</header>
+<section class="kpis" id="kpis"></section>
+<div class="grid">
+  <section class="card">
+    <h2>Menejerlar: suhbat vaqti va lidlar</h2>
+    <p class="note">Suhbat vaqti — javob berilgan qo'ng'iroqlar yig'indisi. «Ishlangan lid» — bugun kamida 15 soniya gaplashilgan lid.</p>
+    <div id="mgrs"></div>
+  </section>
+  <section class="card">
+    <h2>Bugungi lidlar qayerda</h2>
+    <p class="note">Bugun tushgan lidlar hozir qaysi bosqichda turibdi.</p>
+    <div class="st" id="stages"></div>
+  </section>
+</div>
+<script>
+const API = 'https://getgreen-tg-bot.onrender.com/dash';
+const KEY = (new URLSearchParams(location.hash.slice(1))).get('k') || '';
+const REFRESH = 60;          // soniya: ma'lumot shu oraliqda yangilanadi
+const $ = (id) => document.getElementById(id);
+const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
+const hms = (s) => { s = Math.round(s || 0); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
+  return h ? `${h}:${String(m).padStart(2, '0')}:${String(x).padStart(2, '0')}` : `${m}:${String(x).padStart(2, '0')}`; };
+const fact = (cls, label, v) => { const s = el('span', cls); s.append(label + ' ', el('b', '', String(v))); return s; };
+let lastOk = 0, day0 = new Date().toDateString();
+
+function render(d) {
+  const m = d.managers || [], k = d.kpi || {};
+  const proc = m.reduce((a, b) => a + (b.proc || 0), 0), calls = m.reduce((a, b) => a + (b.calls || 0), 0);
+  const kp = [
+    ['Jami suhbat vaqti', hms(k.sec), `${k.conv || 0} ta suhbat 1 daqiqadan uzun`],
+    ["Qo'ng'iroqlar", calls, `${k.talked || 0} tasida gaplashildi · ${k.missed || 0} javobsiz`],
+    ['Yangi lidlar', k.newLeads || 0, `bazada jami ${k.totalLeads || 0}`],
+    ['Ishlangan lidlar', proc, `${k.lost || 0} ta yo'qotildi`],
+  ];
+  $('kpis').replaceChildren(...kp.map(([l, v, n]) => { const x = el('div', 'kpi'); x.append(el('div', 'l', l), el('div', 'v', v), el('div', 'n', n)); return x; }));
+  const max = Math.max(1, ...m.map((b) => b.sec || 0));
+  const ms = [...m].sort((a, b) => (b.sec || 0) - (a.sec || 0));
+  $('mgrs').replaceChildren(...(ms.length ? ms.map((b) => {
+    const r = el('div', 'mgr'), top = el('div', 'top');
+    top.append(el('span', 'nm', b.name), el('span', 'tm', hms(b.sec)));
+    const bar = el('div', 'bar'), f = el('div', 'fill'); f.style.width = ((b.sec || 0) / max * 100) + '%'; bar.append(f);
+    const fx = el('div', 'facts');
+    fx.append(fact('', "qo'ng'iroq", b.calls || 0), fact('', 'gaplashdi', b.talked || 0), fact('warn', 'javobsiz', b.missed || 0),
+      fact('lead', 'yangi lid', b.leads || 0), fact('lead', 'ishlangan lid', b.proc || 0), fact('', "yo'qotilgan", b.lost || 0));
+    r.append(top, bar, fx); return r;
+  }) : [el('div', 'empty', "Hali qo'ng'iroq yo'q")]));
+  const st = (d.funnel || []).filter((s) => s.now > 0 || s.lost > 0);
+  const smax = Math.max(1, ...st.map((s) => s.now || 0));
+  const out = [];
+  for (const s of st) {
+    out.push(el('span', '', s.name), el('span', 'c', s.now || 0));
+    const sb = el('div', 'sb'), i = el('i'); i.style.width = ((s.now || 0) / smax * 100) + '%'; sb.append(i); out.push(sb);
+  }
+  if ((d.stageTotal || {}).lost) out.push(el('span', '', "❌ Yo'qotilgan"), el('span', 'c', d.stageTotal.lost));
+  $('stages').replaceChildren(...(out.length ? out : [el('div', 'empty', "Bugun lid tushmagan")]));
+}
+
+async function load() {
+  try {
+    const r = await fetch(`${API}?k=${encodeURIComponent(KEY)}&team=qp&period=today&_=${Date.now()}`, { cache: 'no-store' });
+    const d = await r.json();
+    if (!r.ok || d.error) throw new Error(d.error || ('HTTP ' + r.status));
+    render(d);
+    lastOk = Date.now();
+    try { localStorage.setItem('qpmon', JSON.stringify(d)); } catch (e) {}
+    $('sub').textContent = `${new Date().toLocaleDateString('ru-RU', { timeZone: 'Asia/Tashkent' })} · ma'lumot ${d.updated?.slice(11, 16) || ''} holatiga · har ${REFRESH} soniyada yangilanadi`;
+    $('sub').classList.remove('err');
+  } catch (e) {
+    const age = lastOk ? Math.round((Date.now() - lastOk) / 60000) : null;
+    $('sub').textContent = (age != null ? `⚠️ Aloqa yo'q (oxirgi ma'lumot ${age} daqiqa oldin) — qayta urinilmoqda` : `⚠️ Ma'lumot olinmadi: ${e.message} — qayta urinilmoqda`);
+    $('sub').classList.add('err');
+    setTimeout(load, 10000);
+  }
+}
+try { const c = JSON.parse(localStorage.getItem('qpmon') || 'null'); if (c) render(c); } catch (e) {}
+if (!KEY) { $('sub').textContent = "⚠️ Havolada kalit yo'q (#k=…)"; $('sub').classList.add('err'); }
+load();
+setInterval(load, REFRESH * 1000);
+// har yarim tunda va har 6 soatda sahifani to'liq qayta yuklash (monitor kunlab ochiq tursa ham toza ishlaydi)
+setInterval(() => { if (new Date().toDateString() !== day0) location.reload(); }, 60000);
+setTimeout(() => location.reload(), 6 * 3600 * 1000);
+</script>
+</body></html>
