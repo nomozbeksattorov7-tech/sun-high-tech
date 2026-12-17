@@ -320,7 +320,7 @@ const svg = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" s
 document.querySelectorAll('[data-i]').forEach((e) => { e.innerHTML = svg(e.dataset.i); });
 
 const PATOK = '24.10.2026';
-const API = 'https://getgreen-tg-bot.onrender.com/dash';   // 16.12.2026: ma'lumot gg.quyoshim.uz dan (Odoo o'rniga), Render serveri orqali
+const API = 'https://getgreen-tg-bot-production.up.railway.app/dash';   // 16.12.2026: ma'lumot gg.quyoshim.uz dan (Odoo o'rniga), Render serveri orqali
 const KEY = new URLSearchParams(location.hash.slice(1)).get('k') || new URLSearchParams(location.search).get('k') || '';   // maxfiy kalit (doGet shablonidan), har bir so'rovda serverga yuboriladi
 // Kartochkadagi katta raqam sig'masa — shriftni kichraytiramiz (kesilib qolmasin)
 function fitHero() {
