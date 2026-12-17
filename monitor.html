@@ -48,7 +48,7 @@ h2{margin:0 0 .4vh;font-size:2.6vh}
 <div class="grid">
   <section class="card">
     <h2>Menejerlar: suhbat vaqti va lidlar</h2>
-    <p class="note">Suhbat vaqti — javob berilgan qo'ng'iroqlar yig'indisi. «Ishlangan lid» — bugun kamida 15 soniya gaplashilgan lid.</p>
+    <p class="note">Suhbat vaqti — javob berilgan qo'ng'iroqlar yig'indisi. «Ishlangan lid» — bugun gaplashilgan (15 s+) yoki etapi/kartasi o'zgartirilgan lid. Mobil raqamdan qilingan qo'ng'iroqlar suhbat vaqtiga kirmaydi.</p>
     <div id="mgrs"></div>
   </section>
   <section class="card">
@@ -108,7 +108,7 @@ async function load() {
     render(d);
     lastOk = Date.now();
     try { localStorage.setItem('qpmon', JSON.stringify(d)); } catch (e) {}
-    $('sub').textContent = `${new Date().toLocaleDateString('ru-RU', { timeZone: 'Asia/Tashkent' })} · ma'lumot ${d.updated?.slice(11, 16) || ''} holatiga · har ${REFRESH} soniyada yangilanadi`;
+    $('sub').textContent = `${new Date().toLocaleDateString('ru-RU', { timeZone: 'Asia/Tashkent' })} · ma'lumot ${d.updated?.slice(11, 16) || ''} holatiga · o'zi yangilanadi`;
     $('sub').classList.remove('err');
   } catch (e) {
     const age = lastOk ? Math.round((Date.now() - lastOk) / 60000) : null;
